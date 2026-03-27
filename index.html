@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mercado Livre Pro Enterprise™ — Planilha Edition</title>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Courier Prime', 'Courier New', monospace;
+    font-size: 12px;
+    background: #c0c0c0;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  #loadingScreen {
+    position: fixed; inset: 0;
+    background: #c0c0c0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 9999; gap: 14px;
+  }
+  .ls-title { font-family: 'VT323', monospace; font-size: 36px; color: #000080; }
+  .ls-sub { font-size: 12px; color: #444; }
+  .ls-bar-wrap { width: 340px; height: 22px; border: 2px inset #808080; background: #fff; }
+  .ls-bar { height: 100%; background: #000080; width: 0; transition: width 0.12s linear; }
+  .ls-msg { font-size: 11px; color: #555; }
+  .ls-copy { font-size: 10px; color: #777; margin-top: 6px; }
+
+  .app { display: flex; flex-direction: column; min-height: 100vh; border: 3px outset #fff; }
+
+  .titlebar {
+    background: linear-gradient(to right, #000080, #1469c5);
+    color: #fff; padding: 3px 7px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: 'VT323', monospace; font-size: 17px; user-select: none;
+  }
+  .winbtns { display: flex; gap: 3px; }
+  .wb {
+    width: 17px; height: 15px; background: #c0c0c0; border: 2px outset #fff;
+    font-size: 9px; cursor: pointer; display: flex; align-items: center;
+    justify-content: center; font-weight: bold; color: #000; font-family: monospace;
+  }
+  .wb:active { border: 2px inset #808080; }
+
+  .menubar { background: #c0c0c0; border-bottom: 1px solid #808080; padding: 2px 4px; display: flex; flex-wrap: wrap; }
+  .mi { padding: 2px 9px; cursor: pointer; font-size: 12px; }
+  .mi:hover { background: #000080; color: #fff; }
+
+  .toolbar {
+    background: #c0c0c0; border-bottom: 2px groove #808080;
+    padding: 3px 7px; display: flex; gap: 4px; align-items: center; flex-wrap: wrap;
+  }
+  .tsep { width: 1px; height: 20px; background: #808080; margin: 0 3px; }
+  .tbtn {
+    min-width: 26px; height: 22px; background: #c0c0c0; border: 2px outset #fff;
+    font-size: 11px; cursor: pointer; padding: 0 6px; font-family: 'Courier Prime', monospace;
+  }
+  .tbtn:active { border: 2px inset #808080; }
+  .tbtn:hover { background: #d4d4d4; }
+
+  .urlbar {
+    display: flex; align-items: center; gap: 7px;
+    padding: 5px 8px; background: #c0c0c0; border-bottom: 2px groove #808080; flex-wrap: wrap;
+  }
+  .urlbar label { font-size: 11px; font-weight: bold; white-space: nowrap; }
+  .urlbar input {
+    flex: 1; min-width: 200px; border: 2px inset #808080; padding: 3px 6px;
+    font-family: 'Courier Prime', monospace; font-size: 11px; background: #fff;
+  }
+  .urlbar input:focus { outline: none; background: #fffff0; }
+  .go-btn {
+    padding: 3px 14px; background: #c0c0c0; border: 2px outset #fff;
+    font-family: 'Courier Prime', monospace; font-size: 11px;
+    cursor: pointer; white-space: nowrap; font-weight: bold;
+  }
+  .go-btn:active { border: 2px inset #808080; }
+  .go-btn:hover { background: #d4d4d4; }
+
+  .formulabar {
+    display: flex; align-items: center; gap: 5px;
+    padding: 2px 7px; background: #c0c0c0; border-bottom: 1px solid #808080;
+  }
+  .cellref { width: 58px; border: 2px inset #808080; padding: 1px 4px; font-family: monospace; font-size: 11px; background: #fff; }
+  .fx { font-weight: bold; color: #217346; font-size: 15px; }
+  .finput { flex: 1; border: 2px inset #808080; padding: 1px 5px; font-family: monospace; font-size: 11px; background: #fff; }
+
+  .sheetarea { flex: 1; overflow: auto; background: #fff; min-height: 400px; }
+
+  table.sheet { border-collapse: collapse; min-width: 100%; }
+  thead.sticky { position: sticky; top: 0; z-index: 10; }
+  .ch th {
+    background: #f0f0f0; border: 1px solid #c8c8c8; height: 18px;
+    text-align: center; font-size: 11px; font-weight: bold;
+    font-family: 'Courier Prime', monospace; padding: 0 3px; white-space: nowrap;
+  }
+  .ch th:first-child { width: 32px; min-width: 32px; background: #e0e0e0; }
+  .rn {
+    background: #f0f0f0; border: 1px solid #c8c8c8; width: 32px; min-width: 32px;
+    text-align: center; font-size: 10px; color: #555; position: sticky; left: 0; z-index: 5;
+  }
+  td.c {
+    border: 1px solid #d0d0d0; height: 22px; padding: 1px 4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: 200px; font-size: 11px; cursor: cell; vertical-align: middle;
+  }
+  td.c:hover { background: #e8f0fe !important; }
+  tr.hrow td.c { background: #217346 !important; color: #fff !important; font-weight: bold; text-align: center; font-size: 11px; }
+  tr.even td.c { background: #f6fff6; }
+
+  .badge { display: inline-block; padding: 0 5px; font-size: 10px; border: 1px solid; font-weight: bold; }
+  .bg { color: #1a9c3e; border-color: #1a9c3e; background: #e6f5ec; }
+  .bo { color: #c77b00; border-color: #f5a623; background: #fff8ee; }
+  .br { color: #c00; border-color: #e02; background: #ffeaea; }
+  .green { color: #1a9c3e; font-weight: bold; }
+  .gray { text-decoration: line-through; color: #999; font-size: 10px; }
+  .fg { color: #1a9c3e; font-weight: bold; font-size: 10px; }
+  .fp { color: #555; font-size: 10px; }
+  .stars { color: #f5a623; font-size: 11px; letter-spacing: -1px; }
+  .link { color: #3483fa; font-size: 10px; text-decoration: none; }
+  .link:hover { text-decoration: underline; }
+
+  .tabs { display: flex; align-items: flex-end; background: #c0c0c0; border-top: 1px solid #808080; padding: 2px 7px 0; gap: 2px; }
+  .tab { padding: 2px 13px; font-size: 11px; font-family: monospace; border: 1px solid #808080; border-bottom: none; background: #d0d0d0; cursor: pointer; white-space: nowrap; }
+  .tab.active { background: #fff; font-weight: bold; border-bottom: 1px solid #fff; margin-bottom: -1px; }
+
+  .statusbar { background: #c0c0c0; border-top: 2px groove #808080; padding: 2px 8px; display: flex; gap: 18px; flex-wrap: wrap; font-size: 11px; font-family: monospace; }
+  .sl { color: #555; }
+
+  .empty { padding: 60px 20px; text-align: center; color: #777; }
+  .empty .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty .title { font-size: 16px; font-weight: bold; color: #333; margin-bottom: 8px; }
+  .empty .sub { font-size: 12px; color: #888; line-height: 1.6; }
+  .empty .examples { margin-top: 14px; font-size: 11px; color: #aaa; }
+  .empty .examples span { display: block; }
+
+  .sheetloading { padding: 40px; text-align: center; }
+  .sheetloading .ltitle { font-size: 14px; font-weight: bold; color: #333; }
+  .sheetloading .lsub { font-size: 11px; color: #555; margin-top: 4px; }
+  .lbar-wrap { width: 280px; height: 20px; border: 2px inset #808080; background: #fff; margin: 14px auto 8px; }
+  .lbar { height: 100%; background: #000080; width: 0; transition: width 0.15s linear; }
+  .lmsg { font-size: 11px; color: #666; }
+
+  .errmsg { margin: 16px; padding: 12px 16px; background: #fff0f0; border: 2px solid #c00; font-size: 12px; font-family: monospace; color: #800; line-height: 1.6; }
+
+  .popup-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; z-index: 500; }
+  .popup { background: #c0c0c0; border: 3px outset #fff; width: 420px; max-width: 95vw; box-shadow: 4px 4px 0 #000; }
+  .popup-title { background: linear-gradient(to right, #000080, #1469c5); color: #fff; padding: 3px 8px; display: flex; justify-content: space-between; align-items: center; font-family: 'VT323', monospace; font-size: 17px; }
+  .popup-body { padding: 16px 18px; font-size: 12px; line-height: 1.75; }
+  .popup-btns { padding: 8px 18px 14px; display: flex; justify-content: center; gap: 8px; }
+  .pbtn { padding: 4px 22px; background: #c0c0c0; border: 2px outset #fff; font-family: 'Courier Prime', monospace; font-size: 12px; cursor: pointer; min-width: 80px; }
+  .pbtn:hover { background: #d4d4d4; }
+  .pbtn:active { border: 2px inset #808080; }
+  .pbtn.primary { font-weight: bold; }
+
+  .blink { animation: blink 1s step-end infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  ::-webkit-scrollbar { width: 16px; height: 16px; }
+  ::-webkit-scrollbar-track { background: #c0c0c0; }
+  ::-webkit-scrollbar-thumb { background: #a0a0a0; border: 2px outset #fff; }
+  ::-webkit-scrollbar-button { background: #c0c0c0; border: 2px outset #fff; height: 16px; }
+
+  @media (max-width: 600px) {
+    .ls-title { font-size: 24px; }
+    td.c { font-size: 10px; }
+    .toolbar { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loadingScreen">
+  <div class="ls-title">📊 MERCADO LIVRE PRO ENTERPRISE™</div>
+  <div class="ls-sub">Planilha Edition v2003 (Build 11.0.6660.6662)</div>
+  <div class="ls-bar-wrap"><div class="ls-bar" id="lsBar"></div></div>
+  <div class="ls-msg" id="lsMsg">Inicializando módulos...</div>
+  <div class="ls-copy">© 2003 MercadoPlanilha Ltda. Todos os direitos reservados.</div>
+</div>
+
+<div class="popup-overlay" id="welcomePopup" style="display:none">
+  <div class="popup">
+    <div class="popup-title">
+      <span>📊 Bem-vindo ao Mercado Livre Pro Enterprise™</span>
+      <div class="wb" onclick="closePopup()">✕</div>
+    </div>
+    <div class="popup-body">
+      <strong>Aviso importante do sistema!</strong><br><br>
+      Detectamos que você está tentando <strong>comprar coisas</strong> de forma <em>desorganizada e improdutiva</em>.<br><br>
+      Este software irá transformar sua experiência de compras em uma <strong>planilha corporativa altamente eficiente</strong>:<br><br>
+      ✅ Aplicar <strong>=PROCV()</strong> nos preços<br>
+      ✅ Fazer <strong>tabela dinâmica</strong> dos fretes<br>
+      ✅ Exportar relatório de "adicionados ao carrinho mas não comprados" para seu <strong>gestor</strong><br><br>
+      <span class="blink">⚠ ATENÇÃO:</span> Parcelamento em 12x SEM JUROS agora exige aprovação em comitê.
+    </div>
+    <div class="popup-btns">
+      <button class="pbtn primary" onclick="closePopup()">OK</button>
+      <button class="pbtn" onclick="closePopup()">Cancelar</button>
+      <button class="pbtn" onclick="alert('Ajuda indisponível. Contate o suporte: 0800-ML-EXCEL')">Ajuda</button>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="appWindow" style="display:none">
+  <div class="titlebar">
+    <span>📊 Mercado Livre Pro Enterprise™ — [Planilha1.xls] — Excel 2003</span>
+    <div class="winbtns">
+      <div class="wb">_</div><div class="wb">□</div>
+      <div class="wb" onclick="confirmClose()">✕</div>
+    </div>
+  </div>
+
+  <div class="menubar">
+    <div class="mi"><u>A</u>rquivo</div>
+    <div class="mi"><u>E</u>ditar</div>
+    <div class="mi"><u>V</u>isualizar</div>
+    <div class="mi"><u>I</u>nserir</div>
+    <div class="mi">For<u>m</u>atar</div>
+    <div class="mi">Ferr<u>a</u>mentas</div>
+    <div class="mi">Da<u>d</u>os</div>
+    <div class="mi">Jan<u>e</u>la</div>
+    <div class="mi" onclick="alert('Ajuda indisponível. Suporte: 0800-ML-EXCEL')"><u>?</u></div>
+  </div>
+
+  <div class="toolbar">
+    <button class="tbtn" onclick="alert('Novo arquivo: Planilha2.xls')">📄</button>
+    <button class="tbtn">📂</button>
+    <button class="tbtn" onclick="alert('Salvo em C:\\Documentos\\MeusMercados\\Planilha1.xls')">💾</button>
+    <button class="tbtn" onclick="window.print()">🖨️</button>
+    <div class="tsep"></div>
+    <button class="tbtn" style="font-weight:bold">N</button>
+    <button class="tbtn" style="font-style:italic">I</button>
+    <button class="tbtn" style="text-decoration:underline">S</button>
+    <div class="tsep"></div>
+    <select style="font-family:monospace;font-size:11px;border:2px inset #808080;background:#fff;padding:1px 2px;">
+      <option>Courier New</option><option>Arial</option><option>Times New Roman</option><option>Wingdings</option>
+    </select>
+    <select style="font-family:monospace;font-size:11px;border:2px inset #808080;background:#fff;padding:1px;width:42px;">
+      <option>10</option><option selected>11</option><option>12</option><option>14</option>
+    </select>
+    <div class="tsep"></div>
+    <button class="tbtn" onclick="sortByPrice()">📊 Classificar</button>
+    <button class="tbtn" onclick="alert('AutoFiltro disponível apenas na versão Enterprise Plus™\nR$ 499/mês')">🔽 AutoFiltro</button>
+    <button class="tbtn" onclick="showSoma()">∑ AutoSoma</button>
+    <button class="tbtn" onclick="alert('Tabela Dinâmica criada!\n(Não visível — renove por R$ 199/mês)')">Dinâmica</button>
+  </div>
+
+  <div class="urlbar">
+    <label>🔗 URL do Mercado Livre:</label>
+    <input type="text" id="urlInput" placeholder="ex: https://lista.mercadolivre.com.br/tenis-nike" />
+    <button class="go-btn" onclick="buscar()">📊 Converter em Planilha</button>
+  </div>
+
+  <div class="formulabar">
+    <input class="cellref" id="cellRef" value="A1" readonly>
+    <span class="fx">ƒx</span>
+    <input class="finput" id="formulaInput" value='=BUSCARV(A2, ProdutosML!A:J, 3, FALSO)' readonly>
+  </div>
+
+  <div class="sheetarea" id="sheetArea">
+    <div class="empty">
+      <div class="icon">📊</div>
+      <div class="title">Nenhum dado carregado</div>
+      <div class="sub">Cole uma URL do Mercado Livre acima e clique em <strong>Converter em Planilha</strong>.</div>
+      <div class="examples">
+        Exemplos:<br>
+        <span>https://lista.mercadolivre.com.br/tenis-nike</span>
+        <span>https://lista.mercadolivre.com.br/iphone-15</span>
+        <span>https://lista.mercadolivre.com.br/notebook-gamer</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" id="tab1">Resultados_Busca</div>
+    <div class="tab" onclick="alert('Planilha protegida por senha.')">Carrinho</div>
+    <div class="tab" onclick="alert('Compras_Historico.xls está corrompido.')">Compras_Historico</div>
+    <div class="tab" onclick="alert('Nova planilha criada: Planilha2')">+</div>
+  </div>
+
+  <div class="statusbar">
+    <span id="statusMsg"><span class="sl">Pronto</span></span>
+    <span><span class="sl">SOMA: </span><span id="somaVal">R$ 0,00</span></span>
+    <span><span class="sl">MÉDIA: </span><span id="mediaVal">R$ 0,00</span></span>
+    <span><span class="sl">ITENS: </span><span id="contVal">0</span></span>
+    <span style="margin-left:auto"><span class="blink" style="color:#000080">■</span> NUM &nbsp; CAPS &nbsp; SCROLL</span>
+  </div>
+</div>
+
+<script>
+let allItems = [];
+let sortedAsc = false;
+let loadInterval = null;
+
+(function() {
+  const msgs = ['Inicializando módulos do Excel...','Carregando suplementos do Mercado Livre...','Verificando licença corporativa...','Normalizando células...','Aplicando formatação condicional...','Conectando ao banco de dados...','Quase pronto...'];
+  let pct = 0, mi = 0;
+  const iv = setInterval(() => {
+    pct = Math.min(pct + Math.random() * 20, 100);
+    document.getElementById('lsBar').style.width = pct + '%';
+    if (mi < msgs.length) document.getElementById('lsMsg').textContent = msgs[mi++];
+    if (pct >= 100) {
+      clearInterval(iv);
+      setTimeout(() => {
+        document.getElementById('loadingScreen').style.display = 'none';
+        document.getElementById('appWindow').style.display = 'flex';
+        document.getElementById('welcomePopup').style.display = 'flex';
+      }, 300);
+    }
+  }, 160);
+})();
+
+function closePopup() { document.getElementById('welcomePopup').style.display = 'none'; }
+function confirmClose() {
+  if (confirm('Deseja salvar as alterações em Planilha1.xls antes de fechar?'))
+    alert('Salvo em C:\\Documentos\\MeusMercados\\Planilha1.xls');
+}
+
+function extractQuery(url) {
+  url = url.trim();
+  if (!url.startsWith('http')) url = 'https://' + url;
+  try {
+    const u = new URL(url);
+    const q = u.searchParams.get('q') || u.searchParams.get('query');
+    if (q) return decodeURIComponent(q);
+    const parts = u.pathname.split('/').filter(s => s && s !== 's' && !/^\d+$/.test(s));
+    const last = parts[parts.length - 1];
+    if (last) return decodeURIComponent(last).replace(/-/g, ' ');
+  } catch(e) {}
+  const m = url.match(/\/([a-zA-Z0-9\-_%]+)(?:\?|$)/);
+  if (m) return decodeURIComponent(m[1]).replace(/-/g, ' ');
+  return null;
+}
+
+async function buscar() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) { alert('⚠ Cole uma URL do Mercado Livre no campo acima.'); return; }
+  const query = extractQuery(url);
+  if (!query || query.length < 2) {
+    showError('Não foi possível interpretar essa URL.\n\nTente: https://lista.mercadolivre.com.br/tenis-nike');
+    return;
+  }
+  document.getElementById('tab1').textContent = 'Carregando...';
+  document.getElementById('statusMsg').innerHTML = '<span class="sl">Aguardando dados...</span>';
+  showSheetLoading(query);
+  try {
+    // Chama o proxy da Vercel — sem CORS
+    const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+    if (!res.ok) throw new Error(`Erro ${res.status}`);
+    const data = await res.json();
+    allItems = data.results || [];
+    if (!allItems.length) { showError(`Nenhum resultado para: "${query}"`); return; }
+    stopLoading();
+    document.getElementById('tab1').textContent = `Resultados_Busca (${allItems.length})`;
+    document.getElementById('formulaInput').value = `=BUSCARV("${query}", ProdutosML!A:J, 3, FALSO)`;
+    document.getElementById('cellRef').value = 'B2';
+    document.getElementById('statusMsg').innerHTML = `<span class="sl">Pronto — ${allItems.length} registros importados</span>`;
+    renderSheet(allItems);
+    updateStatus(allItems);
+  } catch(e) {
+    showError('Erro ao buscar dados: ' + e.message);
+  }
+}
+
+function showSheetLoading(query) {
+  const msgs = ['Inicializando módulo de produtos...','Conectando ao servidor ML...','Baixando dados...','Normalizando células...','Aplicando =PROCV() nos preços...','Calculando tabela dinâmica...','Quase pronto...'];
+  let pct = 0, mi = 0;
+  document.getElementById('sheetArea').innerHTML = `
+    <div class="sheetloading">
+      <div class="ltitle">Importando dados do Mercado Livre...</div>
+      <div class="lsub">Buscando: "${query}"</div>
+      <div class="lbar-wrap"><div class="lbar" id="slBar"></div></div>
+      <div class="lmsg" id="slMsg">Inicializando...</div>
+    </div>`;
+  loadInterval = setInterval(() => {
+    pct = Math.min(pct + Math.random() * 20, 90);
+    const b = document.getElementById('slBar');
+    const m = document.getElementById('slMsg');
+    if (b) b.style.width = pct + '%';
+    if (m && mi < msgs.length) m.textContent = msgs[mi++];
+  }, 250);
+}
+
+function stopLoading() { clearInterval(loadInterval); }
+
+function showError(msg) {
+  stopLoading();
+  document.getElementById('sheetArea').innerHTML =
+    `<div class="errmsg">⚠ ERRO DO SISTEMA:<br><br>${msg.replace(/\n/g,'<br>')}<br><br><span style="color:#555">Pressione F5 para tentar novamente.</span></div>`;
+  document.getElementById('tab1').textContent = 'Resultados_Busca';
+  document.getElementById('statusMsg').innerHTML = '<span style="color:#c00">Erro ao importar dados</span>';
+}
+
+function renderSheet(items) {
+  const cols    = ['A','B','C','D','E','F','G','H','I','J','K'];
+  const headers = ['ID do Produto','Nome / Título','Preço Atual','Preço Original','Desconto %','Parcelas','Frete','Avaliação','Vendedor','Estoque','Link'];
+  const widths  = [100,240,90,90,70,110,80,90,140,80,60];
+
+  let html = '<table class="sheet"><thead class="sticky"><tr class="ch"><th></th>';
+  cols.forEach((c,i) => { html += `<th style="min-width:${widths[i]}px">${c}</th>`; });
+  html += '</tr></thead><tbody><tr class="hrow"><td class="rn">1</td>';
+  headers.forEach(h => { html += `<td class="c">${h}</td>`; });
+  html += '</tr>';
+
+  items.forEach((item, idx) => {
+    const row  = idx + 2;
+    const price = item.price || 0;
+    const orig  = item.original_price || null;
+    const disc  = orig && orig > price ? Math.round((1 - price/orig)*100) : 0;
+    const inst  = item.installments;
+    const parcelaStr = inst ? `${inst.quantity}x ${fmtPrice(inst.amount)}` : fmtPrice(price);
+    const frete = item.shipping && item.shipping.free_shipping
+      ? '<span class="fg">GRÁTIS</span>' : '<span class="fp">A calcular</span>';
+    const vendedor = (item.seller && item.seller.nickname) ? item.seller.nickname : 'Vendedor ML';
+    const titulo   = escapeHtml(item.title || '');
+
+    html += `<tr class="${row%2===0?'even':''}">
+      <td class="rn">${row}</td>
+      <td class="c" title="${item.id||''}">${item.id||'-'}</td>
+      <td class="c" title="${titulo}" style="max-width:240px">${titulo}</td>
+      <td class="c green">${fmtPrice(price)}</td>
+      <td class="c">${orig?`<span class="gray">${fmtPrice(orig)}</span>`:'-'}</td>
+      <td class="c" style="text-align:center">${disc>0?disc+'%':'-'}</td>
+      <td class="c">${parcelaStr}</td>
+      <td class="c">${frete}</td>
+      <td class="c">${ratingHtml(item)}</td>
+      <td class="c" title="${vendedor}" style="max-width:140px">${vendedor}</td>
+      <td class="c">${stockBadge(item.available_quantity)}</td>
+      <td class="c"><a class="link" href="${item.permalink||'#'}" target="_blank" rel="noopener">Ver ↗</a></td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('sheetArea').innerHTML = html;
+}
+
+function fmtPrice(p) {
+  return 'R$ ' + Number(p).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function stockBadge(q) {
+  if (q==null) return '<span class="badge bg">Disponível</span>';
+  if (q<=5)    return `<span class="badge br">Último (${q})</span>`;
+  if (q<=20)   return `<span class="badge bo">Pouco (${q})</span>`;
+  return `<span class="badge bg">Estoque (${q})</span>`;
+}
+function ratingHtml(item) {
+  const avg = item.reviews && item.reviews.rating_average ? item.reviews.rating_average : null;
+  if (avg) {
+    const f = Math.round(avg);
+    return `<span class="stars">${'★'.repeat(f)}${'☆'.repeat(5-f)}</span> ${avg.toFixed(1)}`;
+  }
+  return '<span class="stars">★★★★☆</span>';
+}
+function updateStatus(items) {
+  const prices = items.map(i=>i.price||0).filter(p=>p>0);
+  const soma   = prices.reduce((a,b)=>a+b,0);
+  const media  = prices.length ? soma/prices.length : 0;
+  document.getElementById('somaVal').textContent  = fmtPrice(soma);
+  document.getElementById('mediaVal').textContent = fmtPrice(media);
+  document.getElementById('contVal').textContent  = items.length;
+}
+function sortByPrice() {
+  if (!allItems.length) { alert('Nenhum dado para classificar!'); return; }
+  sortedAsc = !sortedAsc;
+  const s = [...allItems].sort((a,b) => sortedAsc?(a.price||0)-(b.price||0):(b.price||0)-(a.price||0));
+  renderSheet(s); updateStatus(s);
+  document.getElementById('statusMsg').innerHTML =
+    `<span class="sl">Classificado por preço (${sortedAsc?'crescente ↑':'decrescente ↓'})</span>`;
+}
+function showSoma() {
+  if (!allItems.length) { alert('Nenhuma célula selecionada!'); return; }
+  const soma = allItems.reduce((a,i)=>a+(i.price||0),0);
+  alert(`=SOMA(C2:C${allItems.length+1})\n\nResultado: ${fmtPrice(soma)}\n\nSe comprar tudo vai precisar de empréstimo consignado.`);
+}
+document.addEventListener('keydown', e => {
+  if (e.key==='Enter' && document.activeElement.id==='urlInput') buscar();
+  if (e.key==='F5') { e.preventDefault(); buscar(); }
+});
+</script>
+</body>
+</html>
